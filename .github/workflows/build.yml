@@ -8,10 +8,8 @@ jobs:
       - run: unzip -q nicosus-agent-source.zip
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - uses: android-actions/setup-android@v3
+      - run: yes | sdkmanager --licenses > /dev/null || true
       - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - run: cd MH-Agent && chmod +x gradlew && ./gradlew --no-daemon assembleGithubDebug
       - uses: actions/upload-artifact@v4
-        with:
-          name: apk
-          path: MH-Agent/app/build/outputs/apk/**/*.apk
+        with: {name: apk, path: "MH-Agent/app/build/outputs/apk/**/*.apk"}
