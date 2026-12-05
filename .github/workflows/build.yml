@@ -1,19 +1,35 @@
-name: apk
-on: [push, workflow_dispatch]
+name: Build Nexus APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 jobs:
-  b:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q nicosus-agent-source.zip
+      - name: Unpack
+        run: unzip -q nexus-buddy-source.zip
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          SDKM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-35" "build-tools;35.0.0"
-          echo "sdk.dir=$SDK" > MH-Agent/local.properties
-      - run: cd MH-Agent && chmod +x gradlew && ./gradlew --no-daemon assembleGithubDebug
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: NDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          SM=$(find "$SDK" -name sdkmanager -type f | head -1)
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" "ndk;27.0.12077973" >/dev/null
+          echo "ANDROID_NDK_HOME=$SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
+      - name: Native libs
+        working-directory: buddy
+        run: bash native/build.sh
+      - name: APK
+        working-directory: buddy
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleFdroidDebug --no-daemon
       - uses: actions/upload-artifact@v4
-        with: {name: apk, path: "MH-Agent/app/build/outputs/apk/**/*.apk"}
+        with:
+          name: nexus-apk
+          path: buddy/app/build/outputs/apk/fdroid/debug/*.apk
